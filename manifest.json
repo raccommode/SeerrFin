@@ -10,6 +10,15 @@
     "repositoryUrl": "https://github.com/raccommode/SeerrFin",
     "versions": [
       {
+        "version": "1.6.6.4",
+        "changelog": "Stop repeated Seerr searches after an empty result or request failure",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/raccommode/SeerrFin/releases/download/1.6.6.4/Jellyfin.Plugin.SeerrFin_10.11.0.zip",
+        "checksum": "EA1D6FBA8E1F34167C85704410E5436E",
+        "timestamp": "2026-08-24T16:12:51.0000000Z",
+        "dependencies": []
+      },
+      {
         "version": "1.6.6.3",
         "changelog": "Add an admin option to use Seerr's default quality profiles for movie and TV requests",
         "targetAbi": "10.11.0.0",

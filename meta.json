@@ -1,14 +1,14 @@
 {
   "category": "General",
-  "changelog": "Add an admin option to use Seerr's default quality profiles for movie and TV requests",
+  "changelog": "Stop repeated Seerr searches after an empty result or request failure",
   "description": "The best way to discover and request Movies and TV Shows through Seerr directly in Jellyfin.",
   "guid": "c8e4f2a1-9b3d-4e7f-a6c2-1d5e8f0a3b7c",
   "name": "SeerrFin",
   "overview": "This plugin lets you add two extra tabs to your top bar, allowing you to discover new Movies and TV Shows, and easily request them in any quality profile you want.",
   "owner": "raccommode",
   "targetAbi": "10.11.0.0",
-  "timestamp": "2026-08-24T12:22:49.0000000Z",
-  "version": "1.6.6.3",
+  "timestamp": "2026-08-24T16:12:51.0000000Z",
+  "version": "1.6.6.4",
   "status": "Active",
   "autoUpdate": true,
   "assemblies": [
