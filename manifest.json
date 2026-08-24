@@ -4,11 +4,20 @@
     "name": "SeerrFin",
     "description": "The best way to discover and request Movies and TV Shows through Seerr directly in Jellyfin.",
     "overview": "This plugin lets you add two extra tabs to your top bar, allowing you to discover new Movies and TV Shows, and easily request them in any quality profile you want.",
-    "owner": "varunaditya-plus",
+    "owner": "raccommode",
     "category": "General",
-    "imageUrl": "https://raw.githubusercontent.com/varunaditya-plus/SeerrFin/main/thumb.png",
-    "repositoryUrl": "https://github.com/varunaditya-plus/SeerrFin",
+    "imageUrl": "https://raw.githubusercontent.com/raccommode/SeerrFin/refs/heads/feat/automatic-localization/thumb.png",
+    "repositoryUrl": "https://github.com/raccommode/SeerrFin",
     "versions": [
+      {
+        "version": "1.6.6.2",
+        "changelog": "Add automatic English and French localization based on each user's Jellyfin display language",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/raccommode/SeerrFin/releases/download/1.6.6.2/Jellyfin.Plugin.SeerrFin_10.11.0.zip",
+        "checksum": "DA84F4BDBCF013203F57905CC921EDE8",
+        "timestamp": "2026-08-24T10:29:35.0000000Z",
+        "dependencies": []
+      },
       {
         "version": "1.6.6.1",
         "changelog": "Allow requesting more seasons of partially available shows",
