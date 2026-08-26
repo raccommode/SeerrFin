@@ -116,6 +116,98 @@ public class JellyseerrDiscoveryService
         }
     }
 
+    public QueryResult<BaseItemDto> GetPersonCredits(
+        string username,
+        int? tmdbPersonId,
+        string? personName,
+        string? language = null)
+    {
+        PluginConfiguration config = SeerrFinPlugin.Instance.Configuration;
+        if (string.IsNullOrWhiteSpace(config.JellyseerrUrl) ||
+            string.IsNullOrWhiteSpace(config.JellyseerrApiKey) ||
+            string.IsNullOrWhiteSpace(username) ||
+            (tmdbPersonId is null or <= 0 && string.IsNullOrWhiteSpace(personName)))
+        {
+            return EmptyResult();
+        }
+
+        using HttpClient client = CreateClient(config);
+        int? jellyseerrUserId = ResolveJellyseerrUserId(client, username);
+        if (jellyseerrUserId == null)
+        {
+            return EmptyResult();
+        }
+
+        client.DefaultRequestHeaders.Add("X-Api-User", jellyseerrUserId.Value.ToString(CultureInfo.InvariantCulture));
+
+        try
+        {
+            int? personId = tmdbPersonId is > 0
+                ? tmdbPersonId
+                : ResolveTmdbPersonId(client, personName!, language);
+            if (personId == null)
+            {
+                return EmptyResult();
+            }
+
+            string path = $"/api/v1/person/{personId.Value.ToString(CultureInfo.InvariantCulture)}/combined_credits";
+            if (!string.IsNullOrWhiteSpace(language))
+            {
+                path += $"?language={Uri.EscapeDataString(language.Trim())}";
+            }
+
+            HttpResponseMessage response = client.GetAsync(path).GetAwaiter().GetResult();
+            if (!response.IsSuccessStatusCode)
+            {
+                _logger.LogWarning(
+                    "SF • Seerr person credits request failed for {PersonId} with status {StatusCode}",
+                    personId,
+                    response.StatusCode);
+                return EmptyResult();
+            }
+
+            JObject json = JObject.Parse(response.Content.ReadAsStringAsync().GetAwaiter().GetResult());
+            IEnumerable<JObject> credits = json.Value<JArray>("cast")?.OfType<JObject>() ?? [];
+            DiscoverItemFilterOptions mapping = ResolveSearchMapping();
+            HashSet<string> seen = new(StringComparer.OrdinalIgnoreCase);
+            List<BaseItemDto> items = new();
+
+            foreach (JObject credit in credits
+                         .OrderByDescending(item => item.Value<double?>("popularity") ?? 0d)
+                         .ThenByDescending(ParseCreditDate))
+            {
+                string? mediaType = credit.Value<string>("mediaType") ?? credit.Value<string>("media_type");
+                int? mediaId = credit.Value<int?>("id") ?? credit.Value<int?>("tmdbId");
+                if (mediaId is null or <= 0 ||
+                    (!string.Equals(mediaType, "movie", StringComparison.OrdinalIgnoreCase) &&
+                     !string.Equals(mediaType, "tv", StringComparison.OrdinalIgnoreCase)) ||
+                    !seen.Add($"{mediaType}:{mediaId.Value.ToString(CultureInfo.InvariantCulture)}"))
+                {
+                    continue;
+                }
+
+                credit["mediaType"] = mediaType;
+                BaseItemDto? dto = MapDiscoverItem(credit, mapping);
+                if (dto != null)
+                {
+                    items.Add(dto);
+                }
+            }
+
+            return new QueryResult<BaseItemDto>
+            {
+                Items = items.ToArray(),
+                StartIndex = 0,
+                TotalRecordCount = items.Count
+            };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "SF • failed to load Seerr credits for {PersonName}", personName);
+            return EmptyResult();
+        }
+    }
+
     public QueryResult<BaseItemDto> GetDiscoverRow(string username, string jellyseerrPath, string? mediaTypeFilter = null, int startIndex = 0, int? limit = null, bool useSeerrMapping = false)
     {
         PluginConfiguration config = SeerrFinPlugin.Instance.Configuration;
@@ -622,6 +714,43 @@ public class JellyseerrDiscoveryService
             ?.Value<int>("id");
     }
 
+    private static int? ResolveTmdbPersonId(HttpClient client, string personName, string? language)
+    {
+        string path = $"/api/v1/search?query={Uri.EscapeDataString(personName.Trim())}";
+        if (!string.IsNullOrWhiteSpace(language))
+        {
+            path += $"&language={Uri.EscapeDataString(language.Trim())}";
+        }
+
+        HttpResponseMessage response = client.GetAsync(path).GetAwaiter().GetResult();
+        if (!response.IsSuccessStatusCode)
+        {
+            return null;
+        }
+
+        JObject json = JObject.Parse(response.Content.ReadAsStringAsync().GetAwaiter().GetResult());
+        List<JObject> people = json.Value<JArray>("results")?
+            .OfType<JObject>()
+            .Where(item => string.Equals(item.Value<string>("mediaType"), "person", StringComparison.OrdinalIgnoreCase))
+            .ToList() ?? [];
+
+        JObject? match = people.FirstOrDefault(item =>
+            string.Equals(item.Value<string>("name"), personName.Trim(), StringComparison.OrdinalIgnoreCase)) ??
+            people.FirstOrDefault();
+        return match?.Value<int?>("id");
+    }
+
+    private static DateTime ParseCreditDate(JObject item)
+    {
+        string? value = item.Value<string>("releaseDate") ??
+                        item.Value<string>("firstAirDate") ??
+                        item.Value<string>("release_date") ??
+                        item.Value<string>("first_air_date");
+        return DateTime.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime date)
+            ? date
+            : DateTime.MinValue;
+    }
+
     private static bool IsAvailableInLibrary(JObject item)
     {
         string? status = item.Value<JObject>("mediaInfo")?.Value<string>("status");
@@ -847,7 +976,7 @@ public class JellyseerrDiscoveryService
         string jsonRaw = response.Content.ReadAsStringAsync().GetAwaiter().GetResult();
         JObject tmdb = JObject.Parse(jsonRaw);
         JArray results = new();
-        
+
         foreach (JObject movie in tmdb.Value<JArray>("results")?.OfType<JObject>() ?? [])
         {
             results.Add(MapTmdbMovie(movie));

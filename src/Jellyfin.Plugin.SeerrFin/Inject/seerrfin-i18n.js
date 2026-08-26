@@ -186,6 +186,7 @@
         'Maximum number of images stored in the disk cache.': 'Nombre maximal d’images conservées dans le cache disque.',
         'Missing (Monitored)': 'Manquant (surveillé)',
         'Missing (Unmonitored)': 'Manquant (non surveillé)',
+        'More on Seerr': 'Plus de contenus sur Seerr',
         'Most common': 'Qualité la plus courante',
         'Most common quality for each': 'Qualité la plus courante pour chaque film',
         'Most common quality:': 'Qualité la plus courante :',
@@ -471,6 +472,9 @@
         }
         if ((match = source.match(/^View request details for (.+)$/))) {
             return 'Voir les détails de la demande pour ' + match[1];
+        }
+        if ((match = source.match(/^More with (.+) on Seerr$/))) {
+            return 'Plus de films et séries avec ' + match[1] + ' sur Seerr';
         }
         if ((match = source.match(/^Profile: (.+)$/))) {
             return 'Profil : ' + match[1];

@@ -1487,9 +1487,10 @@ if (typeof window.seerrFinPlugin === 'undefined') {
             this._tabConfig = null;
             this._tabConfigPromise = null;
             this.clearBackdropCaches();
-            document.querySelectorAll('.seerrfin-movies-sections, .seerrfin-tv-sections, .seerrfin-search-section').forEach(function (section) {
+            document.querySelectorAll('.seerrfin-movies-sections, .seerrfin-tv-sections, .seerrfin-search-section, .seerrfin-person-section').forEach(function (section) {
                 delete section.dataset.seerrfinDisplaySettings;
             });
+            this.removePersonSection();
             Promise.all([pendingSettings, pendingTabConfig]).then(function () {
                 self._displaySettings = null;
                 self._tabSettingsSnapshot = null;
@@ -1501,6 +1502,7 @@ if (typeof window.seerrFinPlugin === 'undefined') {
             }).then(function () {
                 self.scheduleRender();
                 self.handleJellyfinSearchPage();
+                self.handleJellyfinPersonPage();
             });
         },
 
@@ -3000,6 +3002,7 @@ if (typeof window.seerrFinPlugin === 'undefined') {
                 self._searchAttachTimer = setTimeout(function () {
                     self.attachJellyfinSearchInput();
                     self.handleJellyfinSearchPage();
+                    self.handleJellyfinPersonPage();
                 }, 100);
             };
 
@@ -3235,6 +3238,176 @@ if (typeof window.seerrFinPlugin === 'undefined') {
                 return;
             }
 
+            this.initNativeOrCustomCards(itemsContainer, useNativeCards);
+            this.refreshScrollers(section);
+        },
+
+        getDetailsItemId: function () {
+            const hash = window.location.hash || '';
+            if (!/\/details(?:\?|$)/i.test(hash)) {
+                return null;
+            }
+
+            const queryIndex = hash.indexOf('?');
+            if (queryIndex < 0) {
+                return null;
+            }
+
+            return new URLSearchParams(hash.slice(queryIndex + 1)).get('id');
+        },
+
+        findPersonDetailsPage: function () {
+            return this.findActiveContainer('#itemDetailPage');
+        },
+
+        removePersonSection: function () {
+            document.querySelectorAll('.seerrfin-person-section').forEach(function (section) {
+                section.remove();
+            });
+        },
+
+        insertPersonSection: function (detailsPage, section) {
+            const content = detailsPage && detailsPage.querySelector('.detailPageSecondaryContainer .detailPageContent');
+            if (!content) {
+                return false;
+            }
+
+            const libraryCredits = content.querySelector('#childrenCollapsible');
+            if (libraryCredits) {
+                libraryCredits.insertAdjacentElement('afterend', section);
+            } else {
+                content.insertAdjacentElement('afterbegin', section);
+            }
+            return true;
+        },
+
+        handleJellyfinPersonPage: function () {
+            const self = this;
+            const detailsPage = self.findPersonDetailsPage();
+            const itemId = self.getDetailsItemId();
+            if (!detailsPage || !itemId) {
+                self.removePersonSection();
+                self._personCreditsItemId = null;
+                self._personCreditsStatus = null;
+                self._personCreditsToken = null;
+                self._personCreditsItems = null;
+                return;
+            }
+
+            if (self._personCreditsItemId === itemId) {
+                if (self._personCreditsStatus === 'loaded' &&
+                    !detailsPage.querySelector('.seerrfin-person-section') &&
+                    Array.isArray(self._personCreditsItems)) {
+                    self.renderPersonSection(detailsPage, self._personCreditsName, self._personCreditsItems);
+                }
+                return;
+            }
+
+            self.removePersonSection();
+            self._personCreditsItemId = itemId;
+            self._personCreditsStatus = 'loading-item';
+            self._personCreditsItems = null;
+            const token = itemId + ':' + Date.now().toString(36);
+            self._personCreditsToken = token;
+
+            ApiClient.getItem(ApiClient.getCurrentUserId(), itemId).then(function (item) {
+                if (self._personCreditsToken !== token) {
+                    return null;
+                }
+                if (!item || String(item.Type || item.type || '').toLowerCase() !== 'person') {
+                    self._personCreditsStatus = 'not-person';
+                    return null;
+                }
+
+                self._personCreditsName = item.Name || item.name || '';
+                self._personCreditsStatus = 'loading-credits';
+                self.showPersonSkeleton(detailsPage, self._personCreditsName);
+                return self.fetchPersonCredits(item);
+            }).then(function (result) {
+                if (!result || self._personCreditsToken !== token) {
+                    return;
+                }
+
+                self._personCreditsItems = result.items;
+                self._personCreditsStatus = result.items.length ? 'loaded' : 'empty';
+                self.renderPersonSection(detailsPage, self._personCreditsName, result.items);
+            }).catch(function (err) {
+                if (self._personCreditsToken === token) {
+                    self._personCreditsItems = [];
+                    self._personCreditsStatus = 'failed';
+                    self.removePersonSection();
+                    log.warn('person credits failed for "' + (self._personCreditsName || itemId) + '"', err);
+                }
+            });
+        },
+
+        showPersonSkeleton: function (detailsPage, personName) {
+            this.removePersonSection();
+            const title = personName ? 'More with ' + personName + ' on Seerr' : 'More on Seerr';
+            const skeleton = this.buildRowSkeleton(title, 'poster', {
+                native: this.shouldUseNativeSearchResults()
+            });
+            skeleton.classList.add('seerrfin-person-section');
+            this.insertPersonSection(detailsPage, skeleton);
+        },
+
+        fetchPersonCredits: function (person) {
+            const providerIds = person.ProviderIds || person.providerIds || {};
+            const tmdbId = providerIds.Tmdb || providerIds.tmdb || '';
+            const personName = person.Name || person.name || '';
+            const language = ((window.seerrFinI18n && window.seerrFinI18n.getLocale()) ||
+                navigator.language || 'en').split('-')[0] || 'en';
+            let url = ApiClient.getUrl('SeerrFin/person-credits') +
+                '?name=' + encodeURIComponent(personName) +
+                '&language=' + encodeURIComponent(language) +
+                '&_=' + Date.now();
+            if (tmdbId) {
+                url += '&tmdbId=' + encodeURIComponent(tmdbId);
+            }
+
+            return ApiClient.ajax({
+                url: url,
+                type: 'GET',
+                dataType: 'json',
+                cache: false
+            }).then(function (data) {
+                const items = data && (data.Items || data.items || data.Results || data.results);
+                return { items: Array.isArray(items) ? items : [] };
+            });
+        },
+
+        renderPersonSection: function (detailsPage, personName, items) {
+            this.removePersonSection();
+            if (!items || !items.length || !detailsPage || !this.isContainerVisible(detailsPage)) {
+                return;
+            }
+
+            const safeTitle = this.escapeHtml('More with ' + (personName || '') + ' on Seerr');
+            const useNativeCards = this.shouldUseNativeSearchResults();
+            const containerClass = useNativeCards
+                ? 'itemsContainer scrollSlider focuscontainer-x animatedScrollX'
+                : 'itemsContainer scrollSlider focuscontainer-x';
+            const section = this.mountFromHtml(`
+                <div class="verticalSection detailVerticalSection seerrfin-poster-section seerrfin-person-section seerrfin-section-fadein">
+                    <div class="sectionTitleContainer sectionTitleContainer-cards padded-left">
+                        <h2 class="sectionTitle sectionTitle-cards">${safeTitle}</h2>
+                    </div>
+                    <div is="emby-itemscontainer" class="${containerClass}" data-monitor="videoplayback,markplayed"></div>
+                </div>`);
+            const itemsContainer = section.querySelector('.itemsContainer');
+            itemsContainer.innerHTML = this.createDiscoverCards(items, false, {
+                interactive: true,
+                includeMetaText: true,
+                nativeCards: useNativeCards
+            });
+            this.appendHorizontalScroller(section, itemsContainer, {
+                focusScale: this.getAdvancedCarouselSetting('discoverRowFocusScale', true),
+                scrollEvent: false
+            });
+
+            if (!this.insertPersonSection(detailsPage, section)) {
+                return;
+            }
             this.initNativeOrCustomCards(itemsContainer, useNativeCards);
             this.refreshScrollers(section);
         },

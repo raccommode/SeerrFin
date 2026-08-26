@@ -456,6 +456,31 @@ public class SeerrFinController : ControllerBase
         return _discoveryService.Search(GetUsername(userManager) ?? string.Empty, query, language);
     }
 
+    [HttpGet("person-credits")]
+    [Authorize]
+    public ActionResult<QueryResult<BaseItemDto>> PersonCredits(
+        [FromServices] IUserManager userManager,
+        [FromQuery] int? tmdbId = null,
+        [FromQuery] string? name = null,
+        [FromQuery] string? language = null)
+    {
+        if (tmdbId is null or <= 0 && string.IsNullOrWhiteSpace(name))
+        {
+            return BadRequest(new
+            {
+                error = true,
+                code = "missing_person",
+                message = "A TMDB person id or person name is required."
+            });
+        }
+
+        return _discoveryService.GetPersonCredits(
+            GetUsername(userManager) ?? string.Empty,
+            tmdbId,
+            name,
+            language);
+    }
+
     [HttpGet("genres/movie")]
     [Authorize]
     public ActionResult MovieGenres([FromServices] IUserManager userManager)

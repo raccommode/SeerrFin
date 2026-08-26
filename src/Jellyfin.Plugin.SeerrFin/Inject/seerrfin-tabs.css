@@ -1,7 +1,8 @@
 .seerrfin-movies-sections,
 .seerrfin-tv-sections,
 .seerrfin-requests-sections,
-.seerrfin-search-section {
+.seerrfin-search-section,
+.seerrfin-person-section {
     --seerrfin-discover-backdrop-width: 20em;
     --seerrfin-discover-portrait-width: 13.333em;
 }
@@ -180,6 +181,10 @@
     margin-bottom: 1.5em;
 }
 
+.seerrfin-person-section {
+    margin-bottom: 1.5em;
+}
+
 .seerrfin-search-subtitle {
     color: var(--secondaryTextColor);
     font-size: 0.85em;
@@ -253,7 +258,8 @@
 
 .seerrfin-poster-section .seerrfin-discover-card:not(.seerrfin-discover-card--backdrop),
 .seerrfin-grid-view .seerrfin-discover-card:not(.seerrfin-discover-card--backdrop),
-.seerrfin-search-section .seerrfin-discover-card:not(.seerrfin-discover-card--backdrop) {
+.seerrfin-search-section .seerrfin-discover-card:not(.seerrfin-discover-card--backdrop),
+.seerrfin-person-section .seerrfin-discover-card:not(.seerrfin-discover-card--backdrop) {
     width: var(--seerrfin-discover-portrait-width);
 }
 
