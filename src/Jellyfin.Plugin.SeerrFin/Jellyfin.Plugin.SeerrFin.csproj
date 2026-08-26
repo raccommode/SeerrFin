@@ -11,7 +11,7 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
-        <Version>1.6.6.4</Version>
+        <Version>1.6.6.5</Version>
         <RootNamespace>Jellyfin.Plugin.SeerrFin</RootNamespace>
     </PropertyGroup>
 
